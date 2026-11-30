@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘도 쑥쑥 · 업무 키우기</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f4f1ea;color:#2b2b2b;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px}
+header b{font-size:18px}
+#who{font-size:14px;color:#666;display:flex;gap:10px;align-items:center}
+button{font:inherit;cursor:pointer}
+.ghost{background:none;border:1px solid #bbb;border-radius:8px;padding:4px 10px;color:#555}
+main{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;margin:0 auto;padding:0 20px 30px}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 2px 10px #0001}
+#left{text-align:center}
+#stage{height:230px;display:flex;align-items:flex-end;justify-content:center}
+#stage svg{width:220px;height:220px;transform-origin:50% 100%;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+#sname{font-size:20px;font-weight:700;margin:6px 0 2px}
+#smsg{color:#666;font-size:14px;min-height:20px}
+#dots{display:flex;justify-content:center;gap:8px;margin:14px 0 4px}
+.dot{width:34px;height:34px;border-radius:50%;background:#eee;color:#aaa;display:grid;place-items:center;font-size:13px;font-weight:700}
+.dot.on{background:#ffcf4a;color:#7a5200}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{border:1px solid #ddd;background:#fafafa;border-radius:999px;padding:4px 12px;font-size:13px}
+.tab.on{background:#2b2b2b;color:#fff;border-color:#2b2b2b}
+form{display:flex;gap:8px;margin-bottom:12px}
+input[type=text]{flex:1;padding:10px 12px;border:1px solid #ddd;border-radius:10px;font:inherit}
+form button{background:#ffcf4a;border:0;border-radius:10px;padding:0 16px;font-weight:700}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #f0f0f0;word-break:break-all}
+li button{border:0;background:none;color:#c33;font-size:16px}
+.empty{color:#999;font-size:14px;padding:16px 0;text-align:center}
+#login{position:fixed;inset:0;background:#f4f1ea;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;z-index:5}
+#login h1{margin:0;font-size:26px}
+#err{color:#c33;font-size:14px;min-height:18px}
+</style>
+</head>
+<body>
+<header><b>🌱 업무 키우기</b><div id="who"></div></header>
+<main>
+  <section class="card" id="left">
+    <div id="stage"></div>
+    <div id="sname"></div>
+    <div id="smsg"></div>
+    <div id="dots"></div>
+  </section>
+  <section class="card">
+    <div class="tabs" id="tabs"></div>
+    <form id="f"><input type="text" id="t" maxlength="100" placeholder="오늘 한 일을 적어 보세요" autocomplete="off"><button>추가</button></form>
+    <ul id="list"></ul>
+  </section>
+</main>
+<div id="login">
+  <h1>🥚 업무 키우기</h1>
+  <p>한 일을 적을수록 캐릭터가 자라요.<br>5일 동안 기록하면 완성!</p>
+  <div id="gbtn"></div>
+  <div id="err"></div>
+</div>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gsiReady()"></script>
+<script>
+const $=id=>document.getElementById(id);
+let tok=sessionStorage.getItem("tok"),S=null,view=null;
+const cfg=fetch("/api/config").then(r=>r.json()).catch(()=>({clientId:""}));
+
+const NAMES=["알","부화 중","병아리","새싹 용사","완성! 황금 용사"];
+const MSGS=["오늘 첫 업무를 적어 주세요!","톡톡, 껍질이 갈라지고 있어요","삐약! 무럭무럭 크는 중","어느새 늠름해졌어요","5일 달성! 최종 단계예요 🎉"];
+
+function eyes(y){return `<circle cx="82" cy="${y}" r="5" fill="#333"/><circle cx="118" cy="${y}" r="5" fill="#333"/><path d="M90 ${y+12}q10 8 20 0" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/>`}
+function art(n){
+  if(n===1)return `<ellipse cx="100" cy="125" rx="45" ry="58" fill="#fff4d6" stroke="#e8c97a" stroke-width="4"/><circle cx="85" cy="105" r="7" fill="#f3d58a"/><circle cx="115" cy="140" r="9" fill="#f3d58a"/><circle cx="110" cy="92" r="5" fill="#f3d58a"/>`;
+  if(n===2)return `<circle cx="100" cy="105" r="38" fill="#ffe08a"/>${eyes(100)}<path d="M52 135L68 122L84 138L100 122L116 138L132 122L148 135A48 48 0 0 1 52 135Z" fill="#fff4d6" stroke="#e8c97a" stroke-width="4"/>`;
+  if(n===3)return `<ellipse cx="100" cy="125" rx="52" ry="48" fill="#ffd23f"/>${eyes(115)}<path d="M94 128l6 8 6-8z" fill="#f08a24"/><path d="M80 170v14M120 170v14M72 186h16M112 186h16" stroke="#f08a24" stroke-width="4" stroke-linecap="round"/>`;
+  if(n===4)return `<path d="M100 62c-4-14-16-18-22-14 2 10 10 16 22 14zM100 62c4-14 16-18 22-14-2 10-10 16-22 14z" fill="#6cc24a"/><ellipse cx="100" cy="128" rx="58" ry="54" fill="#ffc72c"/>${eyes(118)}<path d="M94 132l6 8 6-8z" fill="#f08a24"/><path d="M42 125q-16 6-10 24M158 125q16 6 10 24" stroke="#ffc72c" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M80 176v12M120 176v12M72 190h16M112 190h16" stroke="#f08a24" stroke-width="4" stroke-linecap="round"/>`;
+  return `<path d="M72 70l8-26 20 16 20-16 8 26z" fill="#ff9f1c" stroke="#d97706" stroke-width="3"/><circle cx="100" cy="46" r="4" fill="#ef4444"/><ellipse cx="100" cy="130" rx="62" ry="56" fill="#ffb703"/><circle cx="70" cy="132" r="9" fill="#ff7b7b" opacity=".5"/><circle cx="130" cy="132" r="9" fill="#ff7b7b" opacity=".5"/>${eyes(120)}<path d="M94 134l6 8 6-8z" fill="#e8590c"/><path d="M38 125q-18 6-10 26M162 125q18 6 10 26" stroke="#ffb703" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M80 180v12M120 180v12M72 194h16M112 194h16" stroke="#e8590c" stroke-width="4" stroke-linecap="round"/><g fill="#fff3a0"><path d="M30 60l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/><path d="M172 40l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M165 95l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`;
+}
+
+function showLogin(msg){$("login").style.display="flex";$("err").textContent=msg||""}
+function logout(expired){tok=null;sessionStorage.removeItem("tok");S=null;$("who").innerHTML="";showLogin(expired?"로그인이 만료됐어요. 다시 로그인해 주세요.":"")}
+
+async function api(method,body){
+  const r=await fetch("/api/game",{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+tok},body:body?JSON.stringify(body):undefined});
+  if(r.status===401){logout(true);throw 0}
+  if(!r.ok)throw r.status;
+  return r.json();
+}
+
+async function gsiReady(){
+  const c=await cfg;
+  if(!c.clientId){showLogin("서버에 GOOGLE_CLIENT_ID 환경 변수가 없어요.");return}
+  google.accounts.id.initialize({client_id:c.clientId,callback:async r=>{tok=r.credential;sessionStorage.setItem("tok",tok);await load()}});
+  google.accounts.id.renderButton($("gbtn"),{theme:"outline",size:"large",locale:"ko"});
+}
+
+function userName(){
+  try{const p=tok.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0)))).name||""}catch(e){return ""}
+}
+
+async function load(){
+  if(!tok){showLogin();return}
+  try{S=await api("GET");view=S.today;$("login").style.display="none";
+    $("who").innerHTML="";const s=document.createElement("span");s.textContent=userName();const b=document.createElement("button");b.className="ghost";b.textContent="로그아웃";b.onclick=()=>logout();$("who").append(s,b);
+    render()}
+  catch(e){if(e!==0)showLogin("데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.")}
+}
+
+function render(){
+  const days=S.days,keys=Object.keys(days).sort();
+  const stageN=Math.max(1,Math.min(5,keys.length));
+  const todayN=(days[S.today]||[]).length;
+  // 캐릭터
+  $("stage").innerHTML=`<svg viewBox="0 0 220 220" style="scale:${(1+Math.min(todayN,10)*0.03).toFixed(2)}"><g transform="translate(10 10)">${art(keys.length?stageN:1)}</g></svg>`;
+  $("sname").textContent=keys.length?NAMES[stageN-1]:NAMES[0];
+  $("smsg").textContent=keys.length?(stageN<5?`오늘 ${todayN}개 기록 · ${MSGS[stageN-1]}`:MSGS[4]):MSGS[0];
+  $("dots").innerHTML=[1,2,3,4,5].map(i=>`<div class="dot ${i<=keys.length?"on":""}">${i}</div>`).join("");
+  // 탭
+  const tabKeys=[...new Set([...keys,S.today])].sort();
+  $("tabs").innerHTML="";
+  tabKeys.forEach(k=>{const b=document.createElement("button");b.className="tab"+(k===view?" on":"");b.textContent=k===S.today?"오늘":k.slice(5).replace("-","/");b.onclick=()=>{view=k;render()};$("tabs").append(b)});
+  // 목록
+  const isToday=view===S.today;
+  $("f").style.display=isToday?"flex":"none";
+  const ul=$("list");ul.innerHTML="";
+  const items=(days[view]||[]).slice().reverse();
+  if(!items.length){const d=document.createElement("div");d.className="empty";d.textContent=isToday?"아직 기록이 없어요":"기록이 없어요";ul.append(d)}
+  items.forEach(it=>{const li=document.createElement("li");const sp=document.createElement("span");sp.textContent="✔ "+it.text;li.append(sp);
+    if(isToday){const x=document.createElement("button");x.textContent="✕";x.title="삭제";x.onclick=async()=>{try{S=await api("POST",{action:"del",id:it.id});render()}catch(e){}};li.append(x)}
+    ul.append(li)});
+}
+
+$("f").onsubmit=async e=>{
+  e.preventDefault();const t=$("t").value.trim();if(!t)return;
+  try{S=await api("POST",{action:"add",text:t});$("t").value="";render()}
+  catch(e){if(e===429)alert("하루에 30개까지만 기록할 수 있어요.")}
+};
+
+if(tok)load();else showLogin();
+</script>
+</body>
+</html>
